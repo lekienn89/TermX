@@ -3,7 +3,7 @@
 A fast, stable terminal for network and DevOps work on Windows 10 and 11:
 SSH, Telnet, serial consoles and local shells in one tabbed window.
 
-Current release: **1.1.0**. [**Download the latest version**](https://github.com/lekienn89/TermX/releases/latest)
+Current release: **1.1.1**. [**Download the latest version**](https://github.com/lekienn89/TermX/releases/latest)
 (MSI installer or portable zip). Older versions are on the [Releases](https://github.com/lekienn89/TermX/releases) page.
 
 ## Features
@@ -77,9 +77,9 @@ current bindings.
 
 ## Installing
 
-`TermX-1.1.0-x64.msi` installs per machine into `C:\Program Files\TermX` with Start menu and
+`TermX-1.1.1-x64.msi` installs per machine into `C:\Program Files\TermX` with Start menu and
 desktop shortcuts, and upgrades earlier versions in place. Silent install:
-`msiexec /i TermX-1.1.0-x64.msi /qn` (add `INSTALLDESKTOPSHORTCUT=0` to skip the desktop icon).
+`msiexec /i TermX-1.1.1-x64.msi /qn` (add `INSTALLDESKTOPSHORTCUT=0` to skip the desktop icon).
 The builds are not code-signed yet, so Windows SmartScreen may ask for confirmation the first time.
 
 ## Command line
@@ -108,7 +108,7 @@ vcpkg installs libssh2 (with OpenSSL) and SQLite automatically from `vcpkg.json`
 To build the installer, install the WiX 5 tool (`dotnet tool install --global wix --version 5.0.2`
 and `wix extension add -g WixToolset.UI.wixext/5.0.2`), deploy the app into `dist\TermX`
 with `windeployqt` as in `.github/workflows/ci.yml`, then run
-`wix build installer/TermX.wxs -arch x64 -ext WixToolset.UI.wixext -d Version=1.1.0 -d RepoDir=. -d DistDir=dist\TermX -o dist\TermX-1.1.0-x64.msi`.
+`wix build installer/TermX.wxs -arch x64 -ext WixToolset.UI.wixext -d Version=1.1.1 -d RepoDir=. -d DistDir=dist\TermX -o dist\TermX-1.1.1-x64.msi`.
 
 A note on the libssh2 version string: the vcpkg port builds the 1.11.1 release from its source
 archive, whose `libssh2.h` still carries the `1.11.1_DEV` label; the code is the 1.11.1 release.
@@ -138,6 +138,7 @@ src/app              Qt Widgets user interface
 third_party/libvterm vendored libvterm 0.3.3 (MIT)
 tests, fuzz          unit tests (Qt Test) and libFuzzer targets
 docs                 feature comparison with other terminals
+PROJECT_STATE.md     what each version changed, open issues, plans (Vietnamese)
 ```
 
 On Linux, `tst_sshintegration` starts a private OpenSSH server (`openssh-server` package) on a

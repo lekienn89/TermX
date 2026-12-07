@@ -49,6 +49,9 @@ public:
     // Control bytes computed by the UI (Ctrl+letter, Ctrl+Shift+6 ...), sent verbatim.
     void userRaw(const QByteArray &bytes);
     void paste(const QString &text);
+    // Line endings to CR, and bracketed-paste markers removed: pasted text
+    // must not be able to end bracketed paste early and run what follows.
+    static QString preparePaste(const QString &text);
     void sendBreak();
     bool supportsBreak() const { return m_transport && m_transport->supportsBreak(); }
     void resize(int cols, int rows);

@@ -31,7 +31,10 @@ PromptDialog::PromptDialog(const PromptRequest &req, const QString &sessionName,
         icon->setAlignment(Qt::AlignTop);
         top->addWidget(icon);
     }
+    // The message and field labels may come from the server (keyboard-interactive
+    // instructions and prompts): never let QLabel interpret them as HTML.
     auto *msg = new QLabel(req.message, this);
+    msg->setTextFormat(Qt::PlainText);
     msg->setWordWrap(true);
     msg->setTextInteractionFlags(Qt::TextSelectableByMouse);
     top->addWidget(msg, 1);
@@ -46,7 +49,10 @@ PromptDialog::PromptDialog(const PromptRequest &req, const QString &sessionName,
             QString label = f.label;
             if (label.endsWith(QLatin1Char(':')))
                 label.chop(1);
-            form->addRow(label.isEmpty() ? tr("Response") : label, e);
+            auto *fieldLabel = new QLabel(label.isEmpty() ? tr("Response") : label, this);
+            fieldLabel->setTextFormat(Qt::PlainText);
+            fieldLabel->setBuddy(e);
+            form->addRow(fieldLabel, e);
             m_edits.push_back(e);
         }
         layout->addLayout(form);

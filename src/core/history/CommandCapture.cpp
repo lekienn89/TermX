@@ -76,11 +76,37 @@ bool CommandCapture::shouldRecord(const QString &cmd)
 {
     if (cmd.isEmpty() || cmd.size() > kMaxCommandLength)
         return false;
-    static const QRegularExpression secret(
-        QStringLiteral(R"((password|passwd|pwd|token|secret|api[_-]?key)\s*[=:]\s*\S|--password[\s=]\S|-p\s*'[^']+'|sshpass\s+-p)"),
-        QRegularExpression::CaseInsensitiveOption);
-    if (secret.match(cmd).hasMatch())
-        return false;
+    // A command that carries a secret is never stored. False positives only
+    // cost a history entry; a false negative leaks a password to disk.
+    static const QVector<QRegularExpression> secrets = [] {
+        const char *list[] = {
+            // NAME=value, NAME: value (env vars, key=value options, YAML-ish)
+            R"((password|passwd|pwd|passphrase|token|secret|api[_-]?key|access[_-]?key|private[_-]?key|credential)\w*\s*[=:]\s*\S)",
+            // --password x, --token=x, -passphrase x, --api-key x ...
+            R"((^|\s)--?[\w-]*(password|passwd|passphrase|token|secret|api-?key)[\w-]*(=|\s+)\S)",
+            // Network devices: enable secret 5 ..., username admin password 0 ...,
+            // snmp-server community ..., key-string ..., pre-shared-key ..., set psksecret ...
+            // tacacs-server key ..., crypto isakmp key ..., key 7 ... (in key chains and server blocks)
+            R"((?<![\w-])(password|secret|community|psksecret|passphrase|key|key-string|pre-shared-key|authentication-key|message-digest-key|encrypted-password)(?![\w-])\s+\S)",
+            // URLs with credentials: https://user:pass@host
+            R"(://[^/\s:@]+:[^/\s@]+@)",
+            // HTTP credentials: curl -u user:pass, Authorization / Bearer headers
+            R"(\bcurl\b.*\s(-u\s*|--user[\s=]+)[^\s:]+:\S)",
+            R"(\b(authorization\s*:|bearer\s+\S))",
+            // mysql -pSECRET, sshpass -p, quoted -p 'secret'
+            R"(\bmysql\w*\b.*\s-p[^\s-])",
+            R"(-p\s*'[^']+')",
+            R"(\bsshpass\s+-p)",
+        };
+        QVector<QRegularExpression> v;
+        for (const char *s : list)
+            v.push_back(QRegularExpression(QString::fromLatin1(s), QRegularExpression::CaseInsensitiveOption));
+        return v;
+    }();
+    for (const QRegularExpression &re : secrets) {
+        if (re.match(cmd).hasMatch())
+            return false;
+    }
     for (QChar c : cmd) {
         if (c.unicode() < 0x20 && c != QLatin1Char('\t'))
             return false;

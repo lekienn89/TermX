@@ -294,13 +294,28 @@ void TerminalSession::userRaw(const QByteArray &bytes)
     Q_EMIT inputChanged();
 }
 
+QString TerminalSession::preparePaste(const QString &text)
+{
+    QString t = text;
+    t.replace(QStringLiteral("\r\n"), QStringLiteral("\r"));
+    t.replace(QLatin1Char('\n'), QLatin1Char('\r'));
+    // Removing one marker may join the halves of another ("\e[20\e[201~1~"):
+    // repeat until none is left.
+    for (;;) {
+        const qsizetype before = t.size();
+        t.remove(QStringLiteral("\x1b[200~"));
+        t.remove(QStringLiteral("\x1b[201~"));
+        if (t.size() == before)
+            break;
+    }
+    return t;
+}
+
 void TerminalSession::paste(const QString &text)
 {
     if (text.isEmpty() || !m_transport || !m_transport->isConnected())
         return;
-    QString t = text;
-    t.replace(QStringLiteral("\r\n"), QStringLiteral("\r"));
-    t.replace(QLatin1Char('\n'), QLatin1Char('\r'));
+    const QString t = preparePaste(text);
     if (m_cfg.historyEnabled)
         m_capture.onKey(m_screen, false, false, QString(), true);
 

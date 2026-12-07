@@ -107,6 +107,36 @@ QString quoteArg(const QString &a)
     return out;
 }
 
+// CreateProcess with a bare name ("powershell.exe") searches TermX's own
+// folder and the current directory before System32, so a planted
+// powershell.exe next to a portable TermX (e.g. in Downloads) would run
+// instead of the real one. Resolve bare names ourselves: System32, the
+// Windows folder, then the absolute entries of PATH. Empty if not found.
+QString resolveProgram(const QString &program)
+{
+    const QString p = program.trimmed();
+    if (p.contains(QLatin1Char('/')) || p.contains(QLatin1Char('\\')) || p.contains(QLatin1Char(':')))
+        return p;   // the user gave a path: use it as is
+    QStringList dirs;
+    wchar_t buf[MAX_PATH];
+    UINT n = GetSystemDirectoryW(buf, MAX_PATH);
+    if (n > 0 && n < MAX_PATH) {
+        const QString sys = QDir::fromNativeSeparators(QString::fromWCharArray(buf, int(n)));
+        dirs << sys << sys + QStringLiteral("/WindowsPowerShell/v1.0");
+    }
+    n = GetSystemWindowsDirectoryW(buf, MAX_PATH);
+    if (n > 0 && n < MAX_PATH)
+        dirs << QDir::fromNativeSeparators(QString::fromWCharArray(buf, int(n)));
+    const QStringList path = qEnvironmentVariable("PATH").split(QLatin1Char(';'), Qt::SkipEmptyParts);
+    for (QString d : path) {
+        d = QDir::fromNativeSeparators(d.trimmed().remove(QLatin1Char('"')));
+        if (!d.isEmpty() && QDir::isAbsolutePath(d))   // "." or relative entries would bring the cwd back
+            dirs << d;
+    }
+    const QString found = QStandardPaths::findExecutable(p, dirs);
+    return found.isEmpty() ? QString() : QDir::toNativeSeparators(found);
+}
+
 class ConPtyWorker : public TransportWorker {
 public:
     explicit ConPtyWorker(LocalShellOptions o) : m_opts(std::move(o))
@@ -148,6 +178,12 @@ private:
             setState(TransportState::Failed, QStringLiteral("Local shell requires Windows 10 version 1809 or newer"));
             return;
         }
+        const QString program = m_opts.program.isEmpty() ? LocalShellTransport::defaultProgram() : m_opts.program;
+        const QString exe = resolveProgram(program);
+        if (exe.isEmpty()) {
+            setState(TransportState::Failed, QStringLiteral("Cannot find %1 in the system folders or on PATH").arg(program));
+            return;
+        }
         HANDLE inRead = nullptr, outWrite = nullptr;
         if (!CreatePipe(&inRead, &m_inWrite, nullptr, 0) || !CreatePipe(&m_outRead, &outWrite, nullptr, 0)) {
             setState(TransportState::Failed, QStringLiteral("CreatePipe failed: %1").arg(winError(GetLastError())));
@@ -171,6 +207,7 @@ private:
         if (!InitializeProcThreadAttributeList(attrs, 1, 0, &attrSize)
             || !UpdateProcThreadAttribute(attrs, 0, kProcThreadAttributePseudoConsole, m_hpc, sizeof(m_hpc), nullptr, nullptr)) {
             setState(TransportState::Failed, QStringLiteral("Cannot attach pseudo console: %1").arg(winError(GetLastError())));
+            DeleteProcThreadAttributeList(attrs);
             return;
         }
 
@@ -179,8 +216,7 @@ private:
         si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;   // no inherited std handles
         si.lpAttributeList = attrs;
 
-        const QString program = m_opts.program.isEmpty() ? LocalShellTransport::defaultProgram() : m_opts.program;
-        QString cmd = quoteArg(program);
+        QString cmd = quoteArg(exe);
         QStringList args = m_opts.arguments;
         if (m_opts.program.isEmpty())
             args = {QStringLiteral("-NoLogo")};

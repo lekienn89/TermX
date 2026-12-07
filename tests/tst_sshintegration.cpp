@@ -4,8 +4,10 @@
 #include "transport/SshTransport.h"
 
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QNetworkProxy>
 #include <QProcess>
 #include <QRandomGenerator>
@@ -298,6 +300,13 @@ void TstSshIntegration::sftpBasics()
         QVERIFY(f.open(QIODevice::WriteOnly));
         f.write(payload);
     }
+    // An old modification time that the round trip must keep.
+    const QDateTime stamp = QDateTime::fromSecsSinceEpoch(1500000000);
+    {
+        QFile f(local);
+        QVERIFY(f.open(QIODevice::ReadWrite));
+        QVERIFY(f.setFileTime(stamp, QFileDevice::FileModificationTime));
+    }
     SftpRequest up;
     up.op = SftpOp::Upload;
     up.localPath = local;
@@ -336,6 +345,29 @@ void TstSshIntegration::sftpBasics()
         QCOMPARE(f.readAll(), payload);
     }
     QVERIFY(!QFile::exists(down.localPath + QStringLiteral(".termx-part")));
+    // Upload sets the server's mtime from the local file, download sets it back.
+    QCOMPARE(QFileInfo(down.localPath).lastModified().toSecsSinceEpoch(), stamp.toSecsSinceEpoch());
+
+    // A small file stays in QFile's write buffer until close: its time must survive too.
+    {
+        const QString smallRemote = remoteDir + QStringLiteral("/small.txt");
+        QFile f(smallRemote);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("hello\n");
+        f.close();
+        QVERIFY(f.open(QIODevice::ReadWrite));
+        QVERIFY(f.setFileTime(stamp, QFileDevice::FileModificationTime));
+        f.close();
+        SftpRequest small;
+        small.op = SftpOp::Download;
+        small.path = smallRemote;
+        small.localPath = m_dir.path() + QStringLiteral("/small-down.txt");
+        r = sftp(small);
+        QVERIFY2(r.ok, qPrintable(r.error));
+        QCOMPARE(QFileInfo(small.localPath).size(), qint64(6));
+        QCOMPARE(QFileInfo(small.localPath).lastModified().toSecsSinceEpoch(), stamp.toSecsSinceEpoch());
+        QVERIFY(QFile::remove(smallRemote));
+    }
 
     SftpRequest mv;
     mv.op = SftpOp::Rename;

@@ -644,6 +644,12 @@ private:
             checkpoint();
         }
         closeHandle(h);
+        // QFile buffers small writes: flush them first, or close() writes the
+        // tail afterwards and the file gets "now" as its modification time.
+        if (ok && !part.flush()) {
+            res.error = QStringLiteral("Cannot write %1: %2").arg(QDir::toNativeSeparators(local), part.errorString());
+            ok = false;
+        }
         if (ok && mtime > 0)
             part.setFileTime(QDateTime::fromSecsSinceEpoch(mtime), QFileDevice::FileModificationTime);
         part.close();
