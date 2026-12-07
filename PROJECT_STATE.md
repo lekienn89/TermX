@@ -70,7 +70,12 @@ Pull request: `claude/hardening-1.1.x` → `main`.
 | Quick Connect không lưu mật khẩu của `ssh://user:pass@host` vào danh sách recent trong `settings.ini`; danh sách cũ được làm sạch khi khởi động | `src/app/QuickConnectBar.cpp`, `MainWindow.cpp` | chạy thử app với `settings.ini` cũ |
 | Tên file tải về: `COM¹`, `LPT³`, `NUL .txt` được coi là tên thiết bị Windows | `src/core/transport/SftpTypes.cpp` | `tst_portforward::safeLocalNames` |
 
-Kết quả trên Linux (ASan + UBSan, `-Werror`): 17/17 bộ test pass. Kết quả CI Windows: *(điền khi có)*.
+Kết quả trên Linux (ASan + UBSan, `-Werror`): 17/17 bộ test pass.
+Kết quả CI của PR #10 (commit `3dc9578`): Windows 2022 và 2025 build sạch với MSVC `/W4`, 17/17 bộ
+test pass (riêng `tst_sshintegration` tự bỏ qua vì máy CI Windows không có sshd), app đóng gói khởi
+động được, MSI cài và gỡ được; Linux ASan + UBSan và fuzz đều pass.
+**Chưa kiểm tra trên máy thật:** mở tab shell cục bộ (PowerShell, cmd, WSL, pwsh) sau khi đổi cách tìm
+chương trình; nên thử tay sau khi cài 1.1.1.
 
 ## Đã kiểm tra, không phải lỗi
 
