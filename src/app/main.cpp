@@ -25,6 +25,10 @@
 #include <cstring>
 #include <memory>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 using namespace termx;
 
 namespace {
@@ -84,6 +88,11 @@ bool sessionFromArgument(const QString &arg, SessionConfig &c)
 
 int main(int argc, char *argv[])
 {
+#ifdef _WIN32
+    // Take the current directory out of the DLL search order, so a DLL
+    // planted where TermX is started from cannot be loaded (CWE-427).
+    SetDllDirectoryW(L"");
+#endif
     QApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
     QApplication app(argc, argv);
     EnglishPlurals plurals;
