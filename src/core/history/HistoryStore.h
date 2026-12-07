@@ -46,6 +46,10 @@ public:
     void setPinned(qint64 id, bool pinned);
     void clearHost(const QString &host);
     void clearAll();
+    // Deletes every stored command for which `match` returns true (e.g. ones
+    // that carry a secret under a newer filter). Blocks until done; returns
+    // the number of commands removed, or -1 if deleting failed.
+    int removeMatching(const std::function<bool(const QString &)> &match);
 
     // Prefix suggestions ranked by frecency, same-host commands first.
     QVector<HistoryEntry> suggest(const QString &prefix, const QString &host, int limit = 8) const;

@@ -11,7 +11,9 @@
 #include <sqlite3.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <memory>
 
 namespace termx {
 
@@ -55,6 +57,9 @@ private:
 const char *kSchema =
     "PRAGMA journal_mode=WAL;"
     "PRAGMA synchronous=NORMAL;"
+    // Deleted commands (secrets removed by the user or by a purge) are
+    // overwritten in the file instead of lingering in free pages.
+    "PRAGMA secure_delete=ON;"
     "CREATE TABLE IF NOT EXISTS commands("
     "  id INTEGER PRIMARY KEY,"
     "  text TEXT NOT NULL,"
@@ -275,6 +280,41 @@ void HistoryStore::add(const QString &text, const QString &host, const QString &
         s.bind(4, now);
         s.step();
     });
+}
+
+int HistoryStore::removeMatching(const std::function<bool(const QString &)> &match)
+{
+    if (!m_read || !match)
+        return 0;
+    std::vector<qint64> ids;
+    {
+        Stmt s(m_read, "SELECT id, text FROM commands");
+        while (s.step() == SQLITE_ROW) {
+            if (match(s.text(1)))
+                ids.push_back(s.i64(0));
+        }
+    }
+    m_cache.erase(std::remove_if(m_cache.begin(), m_cache.end(), [&](const CacheEntry &e) { return match(e.text); }),
+                  m_cache.end());
+    if (ids.empty())
+        return 0;
+    auto failed = std::make_shared<std::atomic<bool>>(false);
+    post([ids, failed](sqlite3 *db) {
+        Stmt s(db, "DELETE FROM commands WHERE id = ?1");
+        for (qint64 id : ids) {
+            s.reset();
+            s.bind(1, id);
+            if (s.step() != SQLITE_DONE)
+                failed->store(true);
+        }
+    });
+    flush();
+    if (failed->load())
+        return -1;
+    // Copy the overwritten pages back into the database and empty the WAL,
+    // so the old text does not survive in the log file either.
+    exec(m_read, "PRAGMA wal_checkpoint(TRUNCATE)");
+    return int(ids.size());
 }
 
 void HistoryStore::remove(qint64 id)

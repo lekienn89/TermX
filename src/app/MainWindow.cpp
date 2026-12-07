@@ -21,6 +21,7 @@
 #include "TerminalView.h"
 #include "TerminalWidget.h"
 #include "Theme.h"
+#include "history/CommandCapture.h"
 #include "history/HistoryStore.h"
 #include "session/CredentialStore.h"
 #include "session/QuickConnect.h"
@@ -70,10 +71,20 @@ MainWindow::MainWindow(bool safeMode, QWidget *parent)
     m_sessions->load(&warning);
     m_history = new HistoryStore(this);
     QString err;
-    if (!m_history->open(AppPaths::historyDb(), &err))
+    if (!m_history->open(AppPaths::historyDb(), &err)) {
         QTimer::singleShot(0, this, [this, err] {
             QMessageBox::warning(this, tr("Command history"), tr("Command history is unavailable: %1").arg(err));
         });
+    } else {
+        // The secret filter got stricter: once per filter version, remove what
+        // older versions already stored (e.g. "enable secret ..." from 1.1).
+        constexpr int kSecretFilterVersion = 2;
+        const QString key = QStringLiteral("history/secretFilterVersion");
+        if (m_settings->value(key, 1).toInt() < kSecretFilterVersion) {
+            if (m_history->removeMatching([](const QString &t) { return !CommandCapture::shouldRecord(t); }) >= 0)
+                m_settings->setValue(key, kSecretFilterVersion);   // otherwise try again next start
+        }
+    }
     m_profiles.load();
     m_watcher = new SerialPortWatcher(this);
 
@@ -94,7 +105,12 @@ MainWindow::MainWindow(bool safeMode, QWidget *parent)
     m_quickBar = new QuickConnectBar(this);
     m_quickBar->setObjectName(QStringLiteral("quickConnectBar"));
     m_quickBar->setAttribute(Qt::WA_StyledBackground, true);
-    m_quickBar->setRecent(m_settings->value(QStringLiteral("quickConnect/recent")).toStringList());
+    {
+        const QStringList stored = m_settings->value(QStringLiteral("quickConnect/recent")).toStringList();
+        m_quickBar->setRecent(stored);
+        if (m_quickBar->recent() != stored.mid(0, 20))   // a password was dropped: rewrite the file now
+            m_settings->setValue(QStringLiteral("quickConnect/recent"), m_quickBar->recent());
+    }
     m_quickBar->setVisible(m_settings->value(QStringLiteral("quickConnect/visible"), true).toBool());
     connect(m_quickBar, &QuickConnectBar::connectRequested, this, [this](const SessionConfig &c) {
         m_settings->setValue(QStringLiteral("quickConnect/recent"), m_quickBar->recent());

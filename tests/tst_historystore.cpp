@@ -56,6 +56,35 @@ private slots:
         QCOMPARE(b.search(QStringLiteral("quoted")).first().text, QStringLiteral("echo \"quoted, comma\""));
     }
 
+    void removeMatchingWipesSecrets()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("h.sqlite"));
+        const QString secret = QStringLiteral("enable secret Zq9-unique-marker");
+        {
+            HistoryStore h;
+            QVERIFY(h.open(path));
+            h.add(QStringLiteral("show version"), QStringLiteral("sw1"), QStringLiteral("ssh"));
+            h.add(secret, QStringLiteral("sw1"), QStringLiteral("ssh"));
+            h.flush();
+            QCOMPARE(h.search(QString()).size(), 2);
+            const int n = h.removeMatching([](const QString &t) { return t.contains(QStringLiteral("secret")); });
+            QCOMPARE(n, 1);
+            QCOMPARE(h.search(QString()).size(), 1);
+            QVERIFY(h.suggest(QStringLiteral("enable"), QString()).isEmpty());
+            QCOMPARE(h.removeMatching([](const QString &) { return false; }), 0);
+        }
+        // The text must not survive in the database file or its WAL.
+        for (const QString &f : QDir(dir.path()).entryList(QDir::Files)) {
+            QFile file(dir.filePath(f));
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            QVERIFY2(!file.readAll().contains("Zq9-unique-marker"), qPrintable(f));
+        }
+        HistoryStore h;
+        QVERIFY(h.open(path));
+        QCOMPARE(h.search(QString()).size(), 1);
+    }
+
     void corruptDatabaseIsReplaced()
     {
         QTemporaryDir dir;
