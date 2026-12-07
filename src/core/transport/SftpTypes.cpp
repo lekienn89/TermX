@@ -42,10 +42,18 @@ bool sftpSafeLocalName(const QString &remoteName, QString &out)
         s = QStringLiteral("_");
     static const QStringList reserved = {QStringLiteral("CON"), QStringLiteral("PRN"), QStringLiteral("AUX"),
                                          QStringLiteral("NUL"), QStringLiteral("CONIN$"), QStringLiteral("CONOUT$")};
-    const QString base = s.section(QLatin1Char('.'), 0, 0).toUpper();
+    // Windows ignores the extension and spaces before it: "NUL .txt" is NUL.
+    QString base = s.section(QLatin1Char('.'), 0, 0).toUpper();
+    while (base.endsWith(QLatin1Char(' ')))
+        base.chop(1);
+    // COM0-9 and LPT0-9, also with superscript digits (COM¹, LPT²...).
+    const auto portDigit = [](QChar c) {
+        return (c >= QLatin1Char('0') && c <= QLatin1Char('9')) || c == QChar(0x00B9) || c == QChar(0x00B2)
+               || c == QChar(0x00B3);
+    };
     const bool device = reserved.contains(base)
                         || (base.size() == 4 && (base.startsWith(QLatin1String("COM")) || base.startsWith(QLatin1String("LPT")))
-                            && base.at(3).isDigit());
+                            && portDigit(base.at(3)));
     if (device)
         s.prepend(QLatin1Char('_'));
     out = s;

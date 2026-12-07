@@ -454,6 +454,7 @@ Toast::Toast(QWidget *parent) : QFrame(parent)
     head->addWidget(m_title, 1);
     head->addWidget(close);
     m_text = new QLabel(this);
+    m_text->setTextFormat(Qt::PlainText);   // paths, import warnings, device names
     m_text->setWordWrap(true);
     m_buttons = new QHBoxLayout;
     m_buttons->addStretch(1);

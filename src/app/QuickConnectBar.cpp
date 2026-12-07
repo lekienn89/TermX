@@ -13,8 +13,23 @@
 #include <QStyle>
 #include <QToolButton>
 #include <QToolTip>
+#include <QUrl>
 
 namespace termx {
+
+namespace {
+// Never remember a password typed into a URL (ssh://user:secret@host): the
+// recent list is saved in clear text in settings.ini.
+QString withoutPassword(const QString &text)
+{
+    const QUrl url(text);
+    if (!url.isValid() || url.password().isEmpty())
+        return text;
+    QUrl clean(url);
+    clean.setPassword(QString());
+    return clean.toString();
+}
+} // namespace
 
 QuickConnectBar::QuickConnectBar(QWidget *parent) : QWidget(parent)
 {
@@ -79,7 +94,12 @@ void QuickConnectBar::setSavedSessions(const QList<QPair<QString, QString>> &nam
 
 void QuickConnectBar::setRecent(const QStringList &recent)
 {
-    m_recent = recent.mid(0, 20);
+    m_recent.clear();
+    for (const QString &r : recent.mid(0, 20)) {
+        const QString clean = withoutPassword(r);   // lists saved by 1.1 may hold one
+        if (!m_recent.contains(clean))
+            m_recent << clean;
+    }
     rebuildModel();
 }
 
@@ -136,8 +156,9 @@ void QuickConnectBar::submit()
         showError(err);
         return;
     }
-    m_recent.removeAll(text);
-    m_recent.prepend(text);
+    const QString remembered = withoutPassword(text);
+    m_recent.removeAll(remembered);
+    m_recent.prepend(remembered);
     while (m_recent.size() > 20)
         m_recent.removeLast();
     rebuildModel();

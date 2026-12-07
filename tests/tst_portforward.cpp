@@ -159,6 +159,11 @@ private slots:
         QTest::newRow("stream") << "file.txt:ads" << true << "file.txt_ads";
         QTest::newRow("reserved") << "CON" << true << "_CON";
         QTest::newRow("reserved ext") << "com1.txt" << true << "_com1.txt";
+        QTest::newRow("reserved space ext") << "NUL .txt" << true << "_NUL .txt";
+        QTest::newRow("reserved superscript") << QStringLiteral("COM\u00B9.log") << true << QStringLiteral("_COM\u00B9.log");
+        QTest::newRow("lpt superscript") << QStringLiteral("lpt\u00B3") << true << QStringLiteral("_lpt\u00B3");
+        QTest::newRow("not reserved") << "COM10.txt" << true << "COM10.txt";
+        QTest::newRow("not reserved 2") << "CONSOLE.txt" << true << "CONSOLE.txt";
         QTest::newRow("trailing dot") << "name. " << true << "name";
         QTest::newRow("only dots") << "..." << true << "_";
         QTest::newRow("control") << QStringLiteral("a\x01" "b") << true << "a_b";

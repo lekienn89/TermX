@@ -40,6 +40,17 @@ namespace {
 
 enum { RoleName = Qt::UserRole + 1, RoleIsDir, RoleSort, RoleId };
 
+// QMessageBox guesses rich text from the content; remote file and folder
+// names must always show as typed, never as HTML.
+QMessageBox::StandardButton askPlain(QWidget *parent, QMessageBox::Icon icon, const QString &title, const QString &text,
+                                     QMessageBox::StandardButtons buttons, QMessageBox::StandardButton defaultButton)
+{
+    QMessageBox box(icon, title, text, buttons, parent);
+    box.setTextFormat(Qt::PlainText);
+    box.setDefaultButton(defaultButton);
+    return QMessageBox::StandardButton(box.exec());
+}
+
 QString permString(quint32 m)
 {
     if (m == 0)
@@ -159,6 +170,7 @@ SftpPanel::SftpPanel(QSettings *settings, QWidget *parent) : QWidget(parent), m_
     m_empty->setEnabled(false);
     m_status = new QLabel(browser);
     m_status->setWordWrap(true);
+    m_status->setTextFormat(Qt::PlainText);   // shows server errors and remote file names
     m_status->setTextInteractionFlags(Qt::TextSelectableByMouse);
     bl->addWidget(m_list, 1);
     bl->addWidget(m_empty, 1);
@@ -587,8 +599,8 @@ void SftpPanel::downloadSelected(bool chooseFolder)
     }
     bool overwrite = false;
     if (!existing.isEmpty()) {
-        const auto b = QMessageBox::question(
-            this, tr("Replace files?"),
+        const auto b = askPlain(
+            this, QMessageBox::Question, tr("Replace files?"),
             tr("%n item(s) already exist in %1:\n%2\n\nReplace existing files? (No = keep them and skip)", nullptr,
                int(existing.size()))
                 .arg(QDir::toNativeSeparators(dir), existing.mid(0, 10).join(QLatin1Char('\n'))),
@@ -627,8 +639,8 @@ void SftpPanel::upload(const QStringList &localPaths, const QString &remoteDir)
     }
     bool overwrite = false;
     if (!existing.isEmpty()) {
-        const auto b = QMessageBox::question(
-            this, tr("Replace files?"),
+        const auto b = askPlain(
+            this, QMessageBox::Question, tr("Replace files?"),
             tr("%n item(s) already exist in %1:\n%2\n\nReplace existing files? (No = keep them and skip)", nullptr,
                int(existing.size()))
                 .arg(remoteDir, existing.mid(0, 10).join(QLatin1Char('\n'))),
@@ -721,7 +733,8 @@ void SftpPanel::deleteSelected()
     if (anyDir)
         text += QStringLiteral("\n\n") + tr("Folders are deleted with everything in them.");
     text += QStringLiteral("\n") + tr("This cannot be undone.");
-    if (QMessageBox::warning(this, tr("Delete"), text, QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel)
+    if (askPlain(this, QMessageBox::Warning, tr("Delete"), text, QMessageBox::Yes | QMessageBox::Cancel,
+                 QMessageBox::Cancel)
         != QMessageBox::Yes)
         return;
     for (const QString &n : names) {
