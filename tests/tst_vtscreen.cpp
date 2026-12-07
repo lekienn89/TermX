@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "terminal/TerminalSession.h"
 #include "terminal/VtScreen.h"
 
 #include <QtTest>
@@ -12,6 +13,20 @@ private:
     static QString row(const VtScreen &s, int r) { return s.lineText(s.firstScreenLine() + r).trimmed(); }
 
 private slots:
+    void pasteCannotEndBracketedPaste()
+    {
+        using termx::TerminalSession;
+        QCOMPARE(TerminalSession::preparePaste(QStringLiteral("a\r\nb\nc")), QStringLiteral("a\rb\rc"));
+        // A web page could hide "\e[201~" in copied text to leave bracketed
+        // paste and have the rest run as typed commands.
+        QCOMPARE(TerminalSession::preparePaste(QStringLiteral("echo hi\x1b[201~\nrm -rf ~\n")),
+                 QStringLiteral("echo hi\rrm -rf ~\r"));
+        QCOMPARE(TerminalSession::preparePaste(QStringLiteral("x\x1b[20\x1b[201~1~y")), QStringLiteral("xy"));
+        QCOMPARE(TerminalSession::preparePaste(QStringLiteral("\x1b[200~ok")), QStringLiteral("ok"));
+        // Other escape sequences are left alone (some users paste them on purpose).
+        QCOMPARE(TerminalSession::preparePaste(QStringLiteral("\x1b[A")), QStringLiteral("\x1b[A"));
+    }
+
     void printsText()
     {
         VtScreen s(24, 80, 1000);
