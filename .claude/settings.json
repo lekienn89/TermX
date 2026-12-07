@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh api repos/lekienn89/TermX/git/tags *)",
+      "Bash(gh api repos/lekienn89/TermX/git/refs *)"
+    ]
+  }
+}

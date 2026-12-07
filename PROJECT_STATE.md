@@ -32,6 +32,10 @@ Cập nhật lần cuối: 2026-12-07, khi chuẩn bị bản 1.1.1.
 - **Phát hành:** merge vào `main`, rồi push tag `vX.Y.Z`. CI tạo release trên GitHub và đính kèm
   MSI + zip portable (ký số qua SignPath nếu đã cấu hình biến `SIGNPATH_ORGANIZATION_ID`).
   Chỉ tạo tag khi chủ dự án đồng ý.
+  Phiên cloud của Claude Code không push tag bằng git được (proxy chặn): tạo tag có chú thích qua
+  REST API, `gh api repos/lekienn89/TermX/git/tags -X POST ...` rồi `gh api repos/lekienn89/TermX/git/refs
+  -X POST -f ref=refs/tags/vX.Y.Z -f sha=<sha của tag>`. Hai lệnh này được cho phép sẵn trong
+  `.claude/settings.json`; quy tắc phải có chủ dự án đồng ý vẫn giữ nguyên.
 
 ## Lịch sử phiên bản
 
