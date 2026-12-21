@@ -149,7 +149,9 @@ int main(int argc, char *argv[])
             QTimer::singleShot(500, window.get(), [w = window.get()] {
                 QMessageBox box(QMessageBox::Warning, QStringLiteral("TermX"),
                                 QStringLiteral("TermX closed unexpectedly last time. A crash report was saved "
-                                               "on this computer. Please send it to the developers so the problem can be fixed."),
+                                               "on this computer. Please send it to the developers so the problem can be fixed. "
+                                               "The report holds the program state at the crash, which can include "
+                                               "parts of the text that was on screen."),
                                 QMessageBox::Ok, w);
                 QPushButton *open = box.addButton(QStringLiteral("Open Folder"), QMessageBox::ActionRole);
                 box.exec();
