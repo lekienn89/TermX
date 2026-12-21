@@ -81,6 +81,7 @@ current bindings.
 desktop shortcuts, and upgrades earlier versions in place. Silent install:
 `msiexec /i TermX-1.1.1-x64.msi /qn` (add `INSTALLDESKTOPSHORTCUT=0` to skip the desktop icon).
 The builds are not code-signed yet, so Windows SmartScreen may ask for confirmation the first time.
+Help › Check for Updates opens the releases page in your browser; TermX never checks for updates on its own.
 
 ## Command line
 
