@@ -7,6 +7,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 
 #include <libssh2_sftp.h>
 
@@ -718,6 +719,9 @@ private:
             res.error = QStringLiteral("Cannot create folder %1").arg(QDir::toNativeSeparators(req.localPath));
             return;
         }
+        // Cleaning names for Windows can map two server names onto one local file ("a:b" and
+        // "a_b", or "File" and "file" on a case-insensitive disk). Keep the first, report the rest.
+        QHash<QString, QString> claimed;   // local path key -> remote path that wrote it
         for (const TreeItem &it : std::as_const(items)) {
             if (cancelled(req.id))
                 return;
@@ -727,6 +731,19 @@ private:
                     res.skipped << QStringLiteral("%1: cannot create folder").arg(QDir::toNativeSeparators(local));
                 continue;
             }
+#ifdef Q_OS_WIN
+            const QString key = QDir::cleanPath(local).toCaseFolded();
+#else
+            const QString key = QDir::cleanPath(local);
+#endif
+            if (const auto prev = claimed.constFind(key); prev != claimed.constEnd()) {
+                res.skipped << QStringLiteral("%1: same local name as %2 (%3)")
+                                   .arg(it.remote, prev.value(), QDir::toNativeSeparators(local));
+                ++m_prog.filesDone;
+                reportProgress();
+                continue;
+            }
+            claimed.insert(key, it.remote);
             QDir().mkpath(QFileInfo(local).absolutePath());
             const int r = downloadFile(it.remote, local, it.mtime, req, res);
             if (r < 0) {

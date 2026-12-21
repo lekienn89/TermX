@@ -34,8 +34,11 @@ void writeDump(EXCEPTION_POINTERS *info)
     mei.ThreadId = GetCurrentThreadId();
     mei.ExceptionPointers = info;
     mei.ClientPointers = FALSE;
+    // Stacks and module list only. MiniDumpWithIndirectlyReferencedMemory also copied heap
+    // blocks that the stacks point to, which can hold decrypted passwords and terminal text,
+    // and users are asked to send these files to the developers.
     MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), f,
-                      MINIDUMP_TYPE(MiniDumpWithIndirectlyReferencedMemory | MiniDumpWithThreadInfo),
+                      MINIDUMP_TYPE(MiniDumpNormal | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules),
                       info ? &mei : nullptr, nullptr, nullptr);
     CloseHandle(f);
 }

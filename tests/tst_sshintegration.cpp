@@ -69,6 +69,7 @@ private slots:
     void shellEcho();
     void sftpBasics();
     void sftpFolders();
+    void sftpNameCollisions();
     void sftpCancel();
     void localForward();
     void dynamicForwardSocks5();
@@ -458,6 +459,38 @@ void TstSshIntegration::sftpFolders()
     QVERIFY2(r.ok, qPrintable(r.error));
     QCOMPARE(r.files, 4);
     QVERIFY(!QFileInfo::exists(up.path));
+}
+
+void TstSshIntegration::sftpNameCollisions()
+{
+    // "a:b" is saved as "a_b" on Windows, so it lands on the same local file as "a_b".
+    // With overwrite on, the second file used to replace the first without a word.
+    QVERIFY(connectTransport());
+    const QString remote = m_dir.path() + QStringLiteral("/collide");
+    QVERIFY(QDir().mkpath(remote));
+    const QMap<QString, QByteArray> files{{QStringLiteral("a:b"), "colon"}, {QStringLiteral("a_b"), "underscore"}};
+    for (auto it = files.cbegin(); it != files.cend(); ++it) {
+        QFile f(remote + QLatin1Char('/') + it.key());
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(it.value());
+    }
+    SftpRequest down;
+    down.op = SftpOp::Download;
+    down.path = remote;
+    down.localPath = m_dir.path() + QStringLiteral("/collide-back");
+    down.overwrite = true;
+    const SftpResult r = sftp(down);
+    QVERIFY2(r.ok, qPrintable(r.error));
+    QCOMPARE(r.files, 1);
+    QCOMPARE(r.skipped.size(), 1);
+    QVERIFY2(r.skipped.first().contains(QLatin1String("same local name")), qPrintable(r.skipped.first()));
+    // The file kept on disk is the one that was not skipped.
+    QFile f(down.localPath + QStringLiteral("/a_b"));
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    // "<skipped remote>: same local name as <kept remote> (...)"; the server decides the order.
+    const QString skippedRemote = r.skipped.first().section(QStringLiteral(": same local name"), 0, 0);
+    const QString kept = skippedRemote.endsWith(QLatin1String("/a:b")) ? QStringLiteral("a_b") : QStringLiteral("a:b");
+    QCOMPARE(f.readAll(), files.value(kept));
 }
 
 void TstSshIntegration::sftpCancel()

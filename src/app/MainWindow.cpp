@@ -579,6 +579,11 @@ void MainWindow::createActions()
 
     QMenu *help = menuBar()->addMenu(tr("&Help"));
     add(help, tr("Keyboard Shortcuts"), QString(), [this] { showShortcutHelp(); });
+    // TermX never contacts the network on its own: this only opens the releases page in the
+    // browser, where the user compares the latest version with the one in About.
+    add(help, tr("Check for Updates..."), QString(), [] {
+        QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/lekienn89/TermX/releases/latest")));
+    });
     add(help, tr("About TermX"), QString(), [this] { showAbout(); });
 
     applyShortcutOverrides();

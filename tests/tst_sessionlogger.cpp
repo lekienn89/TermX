@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "terminal/SessionLogger.h"
 
+#include <QFileInfo>
+
 #include <QtTest>
 
 using termx::SessionLogger;
@@ -46,6 +48,26 @@ private slots:
             }
         }
         QCOMPARE(stamped, 2);
+    }
+
+    void defaultPathIsAValidFileName()
+    {
+        // Session names come from users, imports and OSC titles: control characters
+        // (ESC, BEL, DEL...) are not allowed in Windows file names, so logging failed.
+        const QString path = SessionLogger::defaultPath(QStringLiteral("/logs"),
+                                                        QStringLiteral("R1\x1b[31m\x07" "core\x7f sw:1/2\tA"));
+        const QString name = QFileInfo(path).fileName();
+        for (const QChar c : name)
+            QVERIFY2(c.unicode() >= 0x20 && c.unicode() != 0x7f, qPrintable(name));
+        for (const char *bad : {"\\", "/", ":", "*", "?", "\"", "<", ">", "|", " "})
+            QVERIFY2(!name.contains(QLatin1String(bad)), qPrintable(name));
+        QVERIFY2(name.startsWith(QLatin1String("R1_[31m_core_sw_1_2_A_")), qPrintable(name));
+        QVERIFY(name.endsWith(QLatin1String(".log")));
+        QCOMPARE(QFileInfo(path).path(), QStringLiteral("/logs"));
+
+        // Only separators: still a usable name.
+        QVERIFY(QFileInfo(SessionLogger::defaultPath(QStringLiteral("/logs"), QStringLiteral("\x01\x02")))
+                    .fileName().startsWith(QLatin1String("session_")));
     }
 };
 
