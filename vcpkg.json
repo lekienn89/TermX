@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
   "name": "termx",
-  "version-semver": "1.1.1",
+  "version-semver": "1.1.2",
   "description": "TermX - SSH / Telnet / Serial terminal for Windows 10 and 11",
   "builtin-baseline": "e4e116f290dc08017df15ff8e200d7e237597c14",
   "dependencies": [
