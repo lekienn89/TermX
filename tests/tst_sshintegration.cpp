@@ -487,7 +487,9 @@ void TstSshIntegration::sftpNameCollisions()
     // The file kept on disk is the one that was not skipped.
     QFile f(down.localPath + QStringLiteral("/a_b"));
     QVERIFY(f.open(QIODevice::ReadOnly));
-    const QString kept = r.skipped.first().contains(QLatin1String("/a:b")) ? QStringLiteral("a_b") : QStringLiteral("a:b");
+    // "<skipped remote>: same local name as <kept remote> (...)"; the server decides the order.
+    const QString skippedRemote = r.skipped.first().section(QStringLiteral(": same local name"), 0, 0);
+    const QString kept = skippedRemote.endsWith(QLatin1String("/a:b")) ? QStringLiteral("a_b") : QStringLiteral("a:b");
     QCOMPARE(f.readAll(), files.value(kept));
 }
 
