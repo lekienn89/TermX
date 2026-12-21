@@ -26,9 +26,12 @@ SessionLogger::~SessionLogger()
 
 QString SessionLogger::defaultPath(const QString &dir, const QString &sessionName)
 {
+    // Session names can hold anything (typed, or imported from PuTTY): Windows refuses control
+    // characters and these punctuation marks in file names.
+    static const QRegularExpression unsafe(QStringLiteral(R"([\\/:*?"<>|\s\p{Cc}]+)"));
     QString safe = sessionName;
-    safe.replace(QRegularExpression(QStringLiteral(R"([\\/:*?"<>|\s]+)")), QStringLiteral("_"));
-    if (safe.isEmpty())
+    safe.replace(unsafe, QStringLiteral("_"));
+    if (safe.isEmpty() || safe == QLatin1String("_"))
         safe = QStringLiteral("session");
     return QDir(dir).filePath(QStringLiteral("%1_%2.log").arg(safe.left(80),
         QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss"))));
