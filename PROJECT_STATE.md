@@ -86,7 +86,7 @@ test pass (riêng `tst_sshintegration` tự bỏ qua vì máy CI Windows không 
 **Chưa kiểm tra trên máy thật:** mở tab shell cục bộ (PowerShell, cmd, WSL, pwsh) sau khi đổi cách tìm
 chương trình; nên thử tay sau khi cài 1.1.2.
 
-### 1.1.2 (đang làm, 2026-12-21)
+### 1.1.2 (merge vào `main` ngày 2026-12-21, chờ gắn tag)
 Bản vá bảo mật khẩn: thư viện đi kèm. Pull request: `claude/security-1.1.2` → `main`.
 
 **Lý do:** vcpkg đang ghim ở commit ngày 2026-10-16, cho libssh2 1.11.1 port-version 3 **không có bản vá
@@ -109,6 +109,10 @@ upstream tải về trong `portfile.cmake`), nằm trong `transport.c`, `sftp.c`
 Không có test riêng cho CVE-2026-55200: lỗi chỉ xảy ra sau khi trao đổi khoá xong với AES-GCM hoặc
 chacha20-poly1305, nên cần dựng hẳn một SSH server độc hại. Thay vào đó CI kiểm tra đúng port đã vá.
 Kết quả trên Linux (ASan + UBSan, `-Werror`): 17/17 bộ test pass, app khởi động được.
+Kết quả CI của PR #12 (commit `e14d96a`): bước kiểm tra báo `libssh2 1.11.1#4 OK`; Windows 2022 và 2025
+build sạch, 17/17 bộ test pass, app đóng gói (35,6 MB) khởi động được, MSI cài và gỡ được; Linux
+ASan + UBSan và fuzz đều pass. Lần chạy CI đầu báo đỏ do chính test `sftpNameCollisions` giả định thứ tự
+liệt kê file của server; đã sửa test (bản sửa SFTP không đổi).
 
 ## Đã kiểm tra, không phải lỗi
 
