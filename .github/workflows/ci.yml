@@ -16,7 +16,7 @@ permissions:
 
 env:
   QT_VERSION: '6.8.*'
-  VCPKG_COMMIT: 5d4a3dc90c0b3773f3bac81bf41297b54328f471   # keep in sync with vcpkg.json builtin-baseline
+  VCPKG_COMMIT: e4e116f290dc08017df15ff8e200d7e237597c14   # keep in sync with vcpkg.json builtin-baseline
 
 jobs:
   windows:
@@ -75,6 +75,28 @@ jobs:
       - name: Build
         shell: pwsh
         run: cmake --build --preset windows-msvc
+
+      # libssh2 1.11.1 is only safe with the CVE fixes that vcpkg ships from port-version 4
+      # (CVE-2026-55200 and ten more). Fail the build if an older port ever comes back.
+      - name: Check libssh2 has the security fixes
+        shell: pwsh
+        run: |
+          $status = Get-ChildItem build/windows-msvc -Recurse -File -Filter status |
+            Where-Object { $_.Directory.Name -eq 'vcpkg' -and $_.Directory.Parent.Name -eq 'vcpkg_installed' } |
+            Select-Object -First 1
+          if (-not $status) { throw "vcpkg_installed/vcpkg/status not found" }
+          $block = ((Get-Content $status.FullName -Raw) -split '(?:\r?\n){2,}') |
+            Where-Object { $_ -match '(?m)^Package: libssh2\s*$' -and $_ -notmatch '(?m)^Feature:' } |
+            Select-Object -Last 1
+          if (-not $block) { throw "libssh2 not found in $($status.FullName)" }
+          $block
+          $ver = [version](([regex]::Match($block, '(?m)^Version: ([0-9.]+)')).Groups[1].Value)
+          $m = [regex]::Match($block, '(?m)^Port-Version: ([0-9]+)')
+          $pv = if ($m.Success) { [int]$m.Groups[1].Value } else { 0 }
+          if ($ver -lt [version]'1.11.1' -or ($ver -eq [version]'1.11.1' -and $pv -lt 4)) {
+            throw "libssh2 $ver#$pv lacks the CVE-2026-55200 fixes; update the vcpkg baseline"
+          }
+          "libssh2 $ver#$pv OK"
 
       - name: Test
         shell: pwsh

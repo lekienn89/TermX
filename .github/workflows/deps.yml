@@ -1,0 +1,19 @@
+name: Dependency check
+
+# Security fixes in libssh2, OpenSSL, SQLite and zlib reach TermX only when the
+# pinned vcpkg baseline moves. This run turns red when vcpkg has newer ports.
+on:
+  schedule:
+    - cron: '17 3 * * 1'   # Mondays 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vcpkg-ports:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare pinned vcpkg ports with vcpkg master
+        run: python3 .github/scripts/check_vcpkg_ports.py vcpkg.json
